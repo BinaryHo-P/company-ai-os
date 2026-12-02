@@ -1,0 +1,26 @@
+{
+  "_note": "형식 예시입니다(가상의 회사). 스킬이 대표님의 업무 문서를 읽고 company.json 을 새로 만듭니다. id 는 영어 소문자(Paperclip 직원 이름), name·title·role 은 한글로 씁니다.",
+  "name": "예시 디자인 스튜디오",
+  "owner": { "n": "김대표", "title": "대표" },
+  "ceo": "henry",
+  "teams": [
+    { "id": "mkt", "name": "마케팅팀" },
+    { "id": "ops", "name": "운영팀" }
+  ],
+  "divisions": [
+    { "head": "olivia", "teams": ["mkt"] },
+    { "head": "owen", "teams": ["ops"] }
+  ],
+  "staff": [
+    { "id": "henry", "name": "헨리", "title": "최고경영자", "team": "exec", "role": "대표를 대신해 전 직원 총괄 · 최종 검토 후 결재 요청", "level": 3,
+      "duties": ["대표 지시를 업무로 나눠 총괄에게 배정", "직원 결과물 2차 검토", "대표가 볼 것만 결재로 올림"] },
+    { "id": "olivia", "name": "올리비아", "title": "마케팅총괄", "team": "exec", "role": "마케팅 총괄", "level": 2,
+      "duties": ["채널별 발행 일정 조율", "마케팅 직원 결과물 1차 검토"] },
+    { "id": "owen", "name": "오웬", "title": "운영총괄", "team": "exec", "role": "고객 문의·견적·일정 총괄", "level": 2,
+      "duties": ["고객 문의 분류", "견적 초안 검토"] },
+    { "id": "ben", "name": "벤", "title": "블로그 담당", "team": "mkt", "role": "블로그 글 초안", "level": 2,
+      "duties": ["주 2회 블로그 초안 작성", "대표 결재 후 발행 예약"], "skills": ["blog-writing"] },
+    { "id": "tina", "name": "티나", "title": "견적 담당", "team": "ops", "role": "견적서 초안", "level": 2,
+      "duties": ["단가표로 견적 계산", "견적서 초안을 결재로 올림"] }
+  ]
+}

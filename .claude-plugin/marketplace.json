@@ -1,0 +1,14 @@
+{
+  "name": "company-ai-os",
+  "owner": { "name": "AI 읽어주는 변리사" },
+  "metadata": { "description": "Paperclip + Claude Code로 우리 회사 AI 직원 조직(AI OS)을 만드는 스킬", "version": "1.0.0" },
+  "plugins": [
+    {
+      "name": "company-ai-os",
+      "description": "회사 업무 문서를 받아 AI CEO·총괄·팀원 조직과 대표용 대시보드를 만들고 Paperclip에 등록한다",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/company-ai-os"]
+    }
+  ]
+}
