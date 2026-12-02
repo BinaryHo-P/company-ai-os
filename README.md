@@ -28,7 +28,7 @@
    ```bash
    npx paperclipai run
    ```
-   브라우저에서 터미널에 나온 주소(기본 http://127.0.0.1:3100)를 열고, 회사와 **Claude Code로 일하는 CEO 직원 1명**을 만듭니다.
+   브라우저에서 터미널에 나온 주소(기본 http://127.0.0.1:3100)를 열고, 첫 설정 4단계(회사 이름 → CEO 이름 → Claude 로그인 → 확인)를 **끝까지** 마칩니다. 화면은 [강의 자료 3-3](docs/lecture.md#3-3-회사와-ceo-만들기-paperclip-첫-설정-화면-4단계) 에 있습니다.
 
 2. 회사용 새 폴더를 만들어 Claude Code로 열고, 이렇게 말합니다.
    ```
@@ -52,12 +52,17 @@
   ```
   /plugin install company-ai-os@company-ai-os
   ```
-- 저장소를 받아 그 폴더를 Claude Code로 열기 (`.claude/skills/` 에 스킬이 연결되어 있습니다)
+- 저장소를 받아서 스킬 폴더를 내 회사 폴더의 `.claude/skills/` 아래에 복사하기
   ```bash
   git clone https://github.com/BinaryHo-P/company-ai-os.git
   ```
+  ```bash
+  mkdir -p ~/my-company-os/.claude/skills && cp -R company-ai-os/skills/company-ai-os ~/my-company-os/.claude/skills/
+  ```
 
 ## 들어 있는 것
+
+**스킬 본문: [skills/company-ai-os/SKILL.md](skills/company-ai-os/SKILL.md)**
 
 | 위치 | 내용 |
 |---|---|

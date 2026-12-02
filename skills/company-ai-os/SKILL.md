@@ -35,7 +35,7 @@ AI 읽어주는 변리사가 자기 사무소에 만든 「BILD AI OS」의 구�
 ### 1. Paperclip 설치·실행
 1. 사용자 터미널에서 `npx paperclipai onboard --yes` 를 실행하게 한다(첫 설정, 내 컴퓨터에서만 열림). 끝나면 `npx paperclipai run` 으로 켠다. 이 창은 닫지 않는다.
 2. 터미널에 나온 주소(기본 http://127.0.0.1:3100)를 브라우저로 연다.
-3. Paperclip 화면에서 회사를 만들고 **CEO 직원 1명을 Claude Code 어댑터로** 만든다(첫 설정 마법사가 안내한다). 이 직원의 실행 설정을 본떠 나머지 직원을 만든다.
+3. Paperclip 첫 설정 화면(4단계)을 **마지막까지** 마치게 한다: ① 회사 이름 ② 첫 직원 = CEO(영어 이름, 예: Henry) ③ Connect a model 에서 Claude (Subscription) → Sign in to Claude → 인증 코드 붙여넣기 → Connect ④ 확인. 로그인·코드는 사용자가 직접 한다. 중간에 멈추면 CEO 가 '설정 미완료'로 남아 키 발급이 409 로 실패한다. 강의 자료 3-3 에 화면이 있다.
 4. 확인: `curl -s <주소>/api/companies` 가 회사 목록을 돌려주면 된다.
 
 ### 2. 틀 복사

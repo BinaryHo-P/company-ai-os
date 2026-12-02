@@ -52,24 +52,39 @@ Windows 사용자는 WSL(우분투) 터미널에서 진행하는 것을 권합�
 
 ## 3. Paperclip 설치하기
 
-### 3-1. 첫 설정
+### 3-1. 첫 설정 (처음 한 번)
+터미널에 입력합니다.
 ```bash
 npx paperclipai onboard --yes
 ```
-- `--yes` 는 "내 컴퓨터에서만 쓰는 기본 설정"으로 바로 진행한다는 뜻입니다.
-- 처음 한 번만 하면 됩니다. 데이터베이스(PostgreSQL)도 Paperclip 안에 들어 있어서 따로 설치하지 않습니다.
+- `--yes` 는 "내 컴퓨터에서만 쓰는 기본 설정"으로 바로 진행한다는 뜻입니다. 설정이 끝나면 Paperclip 이 바로 켜집니다.
+- 데이터베이스(PostgreSQL)도 Paperclip 안에 들어 있어서 따로 설치하지 않습니다.
+- 마지막에 나온 **UI 주소(기본 http://127.0.0.1:3100)** 를 브라우저로 엽니다. 내 컴퓨터에서만 열리는 주소입니다.
 
-### 3-2. 켜기
+![터미널에서 npx paperclipai onboard --yes 를 실행한 화면. 마지막 줄의 UI 주소 http://127.0.0.1:3100 을 엽니다](img/03-0-onboard-terminal.png)
+
+### 3-2. 다음부터 켤 때
 ```bash
 npx paperclipai run
 ```
 - 이 터미널 창은 **닫지 않습니다.** 닫으면 AI 직원이 일을 못 합니다.
-- 터미널에 나온 주소(기본 **http://127.0.0.1:3100**)를 브라우저로 엽니다. 내 컴퓨터에서만 열리는 주소입니다.
 
-### 3-3. 회사와 CEO 만들기
-1. Paperclip 화면의 안내대로 **회사**를 만듭니다(회사 이름, 목표).
-2. 첫 직원으로 **CEO**를 만듭니다. 어댑터(일하는 프로그램)는 **Claude Code** 를 고릅니다.
-3. 이 CEO의 실행 설정을 본떠서 이 스킬이 나머지 직원을 만듭니다. 그래서 CEO 한 명은 꼭 Paperclip 화면에서 직접 만들어 주세요.
+### 3-3. 회사와 CEO 만들기 (Paperclip 첫 설정 화면, 4단계)
+브라우저로 주소를 열면 첫 설정 화면이 나옵니다. **마지막 단계까지 끝내야** 이 스킬이 직원을 등록할 수 있습니다(중간에 멈추면 등록 도구가 "첫 설정이 끝나지 않은 직원이 있습니다"라고 안내합니다).
+
+**① 회사 이름** — 회사 이름을 쓰고 Continue.
+
+![Paperclip 첫 설정 1단계: Name 칸에 회사 이름 입력](img/03-1-company-name.png)
+
+**② 첫 직원 = CEO** — CEO 의 영어 이름을 씁니다(예: Henry). 이 직원이 AI CEO 가 되고, 스킬이 나머지 직원을 이 CEO 아래에 붙입니다.
+
+![Paperclip 첫 설정 2단계: Agent name 칸에 Henry 입력](img/03-2-first-agent.png)
+
+**③ 모델 연결** — **Claude (Subscription)** 를 고르고 **Sign in to Claude** 를 눌러 내 Claude 계정으로 로그인합니다. 로그인 후 나오는 **인증 코드**를 복사해 칸에 붙여 넣고 **Submit code** → **Connect**. (로그인과 코드 붙여넣기는 직접 하세요. Claude 대화창에 코드를 주지 않습니다.)
+
+![Paperclip 첫 설정 3단계: Claude Subscription 선택 후 Sign in to Claude, 인증 코드 붙여넣기 칸](img/03-3-connect-model.png)
+
+**④ 확인** — 내용을 보고 마칩니다.
 
 ### 3-4. 둘러보기
 - **Issues**: 업무 목록. 직원에게 배정되면 그 직원이 깨어납니다.
@@ -94,6 +109,8 @@ Claude Code에 이렇게 말합니다.
 https://github.com/BinaryHo-P/company-ai-os 의 company-ai-os 스킬로 우리 회사 AI OS를 만들어줘
 ```
 
+![회사 폴더를 만들고 claude 를 실행한 뒤, Claude Code 입력창에 깃허브 링크 문장을 입력하는 화면](img/04-1-claude-prompt.png)
+
 **방법 B — 플러그인으로 설치**
 Claude Code 입력창에 차례로 입력합니다.
 ```
@@ -108,7 +125,10 @@ Claude Code 입력창에 차례로 입력합니다.
 ```bash
 git clone https://github.com/BinaryHo-P/company-ai-os.git
 ```
-받은 폴더 안의 `skills/company-ai-os` 를 내 회사 폴더의 `.claude/skills/` 아래에 복사한 뒤 "우리 회사 AI OS 만들어줘"라고 말합니다.
+```bash
+mkdir -p ~/my-company-os/.claude/skills && cp -R company-ai-os/skills/company-ai-os ~/my-company-os/.claude/skills/
+```
+받은 폴더 안의 `skills/company-ai-os` 를 내 회사 폴더의 `.claude/skills/` 아래에 복사하는 명령입니다. 그다음 "우리 회사 AI OS 만들어줘"라고 말합니다. 스킬 본문은 [skills/company-ai-os/SKILL.md](../skills/company-ai-os/SKILL.md) 에서 볼 수 있습니다.
 
 ### 4-3. 회사 문서 준비 (가장 중요)
 스킬이 아래 자료를 묻습니다. 파일, 폴더, 노션 링크, 붙여 넣은 글 모두 됩니다. 없는 것은 질문에 말로 답하면 됩니다.
@@ -130,7 +150,13 @@ git clone https://github.com/BinaryHo-P/company-ai-os.git
 4. **조직도 제안 → 확인** — 표로 보여 줍니다. 처음에는 실제로 일할 직원 3~6명으로 작게 시작하길 권합니다.
 5. **회사 두뇌 파일 쓰기** — `company.json`(조직도), `agents/<id>/AGENTS.md`(직원별 지시), `rules/approval.md`(결재 규칙)
 6. **Paperclip 등록** — `python3 bin/setup-company.py` 로 할 일을 보여 준 뒤 `--apply` 로 등록합니다. 직원별 키는 `.secrets/` 에만 저장됩니다. 등록이 끝나면 직원마다 **실행 점검**(Claude Code 가 실제로 답하는지)을 하고 「통과/실패」를 보여 줍니다. 통과한 직원만 업무를 받습니다.
-7. **Claude 무인 실행 토큰 넣기 (처음 한 번, 필수)** — Paperclip 은 직원을 실행할 때 내 컴퓨터의 Claude 로그인을 쓰지 않기 때문에, 처음 점검은 "login is required" 로 실패합니다. 아래를 **직접** 합니다.
+
+   ![setup-company.py 미리보기와 --apply 실행 화면: 직원 4명 등록, 보고 대상 연결, 실행 점검 시작](img/04-2-setup.png)
+
+7. **실행 점검이 "login is required" 로 실패하면 — Claude 무인 실행 토큰 넣기** — Paperclip 은 직원을 실행할 때 내 컴퓨터의 Claude 로그인을 쓰지 않습니다. 점검 결과에 아래처럼 나오면 다음을 **직접** 합니다.
+
+   ![실행 점검 실패 화면: login is required, 무인 실행 토큰이 필요하다는 안내와 해결 순서](img/04-3-check.png)
+
    ```bash
    claude setup-token
    ```
@@ -143,11 +169,14 @@ git clone https://github.com/BinaryHo-P/company-ai-os.git
    python3 bin/setup-company.py --apply
    ```
    를 다시 실행해 모든 직원이 「통과」인지 확인합니다.
+
+   ![claude setup-token, bash bin/store-claude-token.sh, setup-company.py --apply 순서로 입력하는 화면](img/04-4-token.png)
+
 8. **대시보드 띄우기 · 첫 업무 시험**
    ```bash
    python3 bin/dashboard.py
    ```
-   브라우저에서 **http://127.0.0.1:3220** 을 엽니다.
+   브라우저에서 **http://127.0.0.1:3220** 을 엽니다. 이 터미널도 켜 둡니다.
 
 ---
 
@@ -164,7 +193,31 @@ git clone https://github.com/BinaryHo-P/company-ai-os.git
 | CEO의 두뇌 | 규칙 파일과 대표 결정 기록 |
 | Claude Code 대화창 | 일을 맡기면 바로 떠서 직원이 하는 일이 한 줄씩 올라옵니다. 입력칸에 말하면 직원이 다시 깨어나 답합니다 |
 
-**첫 시험 추천**: 직원 한 명에게 "자기소개와 내가 할 수 있는 일 3가지를 업무 대화에 남기고 완료로 닫아줘"를 맡겨 보세요. Claude Code 대화창이 뜨고 1분 안에 끝나면 연결이 된 것입니다.
+**오늘** — 매일 여기서 시작합니다. CEO 브리핑, 결재 대기·진행·검토·막힘 수, 최근 보고, 팀별 현황.
+
+![대시보드 오늘 화면: CEO 브리핑과 결재 대기·진행 중·검토 중·막힘 카드, 팀별 현황](img/05-1-today.png)
+
+**직원** — 직원별 상태와 맡은 일, 자율 단계(L0~L4).
+
+![대시보드 직원 화면: 경영진·마케팅팀·운영팀별 직원 카드](img/05-2-staff.png)
+
+**일 맡기기 (첫 시험)** — 직원 카드를 누르면 오른쪽에 상세가 열립니다. 아래 칸에 맡길 일을 쓰고 **맡기기**. 처음에는 이 문장을 추천합니다.
+```
+자기소개와 내가 할 수 있는 일 3가지를 업무 대화에 남기고 완료로 닫아줘
+```
+Claude Code 대화창이 뜨고 1분 안에 끝나면 연결이 된 것입니다. CEO 에게 시킬 일은 화면 위쪽 「○○에게 지시하기」 칸에 씁니다.
+
+![직원 상세 창: 맡길 일 칸에 첫 시험 문장을 입력하고 맡기기 버튼](img/05-3-assign.png)
+
+**조직도** — 대표 → CEO → 총괄 → 팀원. `company.json` 그대로 그려집니다.
+
+![대시보드 조직도: 김대표 → 헨리(CEO) → 올리비아·오웬(총괄) → 벤·티나(팀원)](img/05-4-org.png)
+
+**CEO의 두뇌** — CEO 가 따르는 규칙 파일(`rules/`), 대표 결정 기록(`decisions/log.md`), 자율 단계.
+
+![대시보드 CEO의 두뇌: 규칙 파일 목록, 대표 결정 기록, 자율 단계 표](img/05-5-brain.png)
+
+> 화면 예시는 시험용 가상 회사 「예시 디자인 스튜디오」입니다. 여러분 회사 문서로 만들면 이름·팀·규칙이 그 회사 것으로 바뀝니다.
 
 ---
 

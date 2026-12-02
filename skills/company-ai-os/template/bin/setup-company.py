@@ -43,7 +43,11 @@ def call(method, path, body=None, timeout=30):
             raw = r.read()
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
-        sys.exit(f"Paperclip 오류 {e.code} ({method} {path}): {e.read()[:400].decode(errors='ignore')}")
+        msg = e.read()[:400].decode(errors='ignore')
+        if "Finish agent setup" in msg:
+            sys.exit("Paperclip 첫 설정이 끝나지 않은 직원이 있습니다. Paperclip 화면에서 첫 설정 마법사를 마지막 단계까지 마쳐 주세요\n"
+                     "(3단계 Connect a model 에서 Claude 로그인 → 인증 코드 붙여넣기 → Connect). 그다음 이 명령을 다시 실행하세요.")
+        sys.exit(f"Paperclip 오류 {e.code} ({method} {path}): {msg}")
     except urllib.error.URLError:
         sys.exit(f"Paperclip 에 연결할 수 없습니다({API}). 먼저 `npx paperclipai run` 으로 켜 주세요.")
 
@@ -171,6 +175,9 @@ def main():
     token_ref = {"type": "secret_ref", "secretId": tok["id"], "version": "latest"} if tok else None
     if token_ref:
         base["env"] = dict(base.get("env") or {}, CLAUDE_CODE_OAUTH_TOKEN=token_ref)
+    # Paperclip 첫 설정 3단계(Connect a model)에서 Claude 구독으로 로그인했다면 그 연결을 모든 직원이 함께 쓴다.
+    conn = next(((full[x["id"]].get("runtimeConfig") or {}).get("aiConnection") for x in agents
+                 if (full[x["id"]].get("runtimeConfig") or {}).get("aiConnection")), None)
     ver_s = ".".join(map(str, ver)) if ver else "버전 확인 안 됨"
     newest, nver = find_claude()
     if ver and nver and nver > ver:
@@ -210,7 +217,8 @@ def main():
             cfg = dict(base, instructionsFilePath=f, instructionsRootPath=d, instructionsEntryFile="AGENTS.md", instructionsBundleMode="external")
             body = {"name": i.capitalize(), "title": s["title"], "role": ROLE_BY_TITLE.get(s["title"], "general"),
                     "adapterType": "claude_local", "adapterConfig": cfg, "runner": "legacy",
-                    "runtimeConfig": {"heartbeat": {"enabled": False, "wakeOnDemand": True, "maxConcurrentRuns": 1}},
+                    "runtimeConfig": {"heartbeat": {"enabled": False, "wakeOnDemand": True, "maxConcurrentRuns": 1},
+                                      **({"aiConnection": conn} if conn else {})},
                     "metadata": {"aiosId": i}}
             if boss_id:
                 body["reportsTo"] = boss_id
@@ -225,6 +233,10 @@ def main():
             cfg = dict(base, instructionsFilePath=f, instructionsRootPath=d, instructionsEntryFile="AGENTS.md", instructionsBundleMode="external")
             call("PATCH", f"/agents/{cur['id']}", {"adapterType": "claude_local", "adapterConfig": cfg, "runner": "legacy", "title": s["title"]})
             print(f"실행 방식·지시 파일 맞춤: {cur['name']} ← agents/{i}/AGENTS.md")
+        rc = cur.get("runtimeConfig") or {}
+        if conn and not rc.get("aiConnection"):
+            call("PATCH", f"/agents/{cur['id']}", {"runtimeConfig": dict(rc, aiConnection=conn)})
+            print(f"Claude 구독 연결 공유: {cur['name']}")
         if i not in keys["agents"]:
             k = call("POST", f"/agents/{by_name[i]['id']}/keys", {"name": "aios-pc"})
             tok = k.get("token") or k.get("key") or k.get("apiKey")
