@@ -4,14 +4,16 @@
   python3 bin/setup-company.py            # 무엇을 할지만 보여 준다
   python3 bin/setup-company.py --apply    # 등록 + 직원별 API 키 발급 (.secrets/paperclip-keys.json)
 
-준비: Paperclip 이 켜져 있고(기본 http://127.0.0.1:3100), Paperclip 첫 설정에서 Claude Code 로 일하는 직원(보통 CEO)이
-한 명 이상 만들어져 있어야 한다. 그 직원의 실행 설정(Claude Code 경로·모델 등)을 그대로 본떠 나머지 직원을 만든다.
+준비: Paperclip 이 켜져 있고(기본 http://127.0.0.1:3100), Paperclip 화면에서 회사와 CEO 직원을 하나 만들어 둔다.
+모든 직원은 「Claude Code 직접 실행」(claude_local · CLI · legacy runner)으로 맞춘다 — 이 회사 폴더에서 일하고,
+대시보드의 Claude Code 대화창이 실행 기록을 읽을 수 있게 하기 위해서다. 새 Paperclip 의 기본 실행 방식(Paperclip Runner)으로
+만들어진 CEO 도 이 방식으로 바꾼다.
 
 - 이미 있는 직원(이름이 같은 직원)은 건너뛴다. 여러 번 실행해도 된다.
 - 직원 지시 파일은 agents/<id>/AGENTS.md 를 쓴다(이 스킬이 먼저 만든다). 없으면 기본 틀을 만든다.
 - 키는 .secrets/paperclip-keys.json 에만 저장하고 화면에 출력하지 않는다.
 """
-import argparse, json, os, sys, urllib.request, urllib.error
+import argparse, glob, json, os, re, shutil, subprocess, sys, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _paperclip_url():
@@ -19,7 +21,6 @@ def _paperclip_url():
     if os.environ.get("PAPERCLIP_URL"):
         return os.environ["PAPERCLIP_URL"].rstrip("/")
     try:
-        import glob
         for f in glob.glob(os.path.expanduser("~/.paperclip/instances/*/config.json")):
             port = (json.load(open(f)).get("server") or {}).get("port")
             if port:
@@ -34,17 +35,67 @@ KEYS_PATH = os.path.join(ROOT, ".secrets", "paperclip-keys.json")
 ROLE_BY_TITLE = {"최고경영자": "ceo", "CEO": "ceo", "기술총괄": "cto", "CTO": "cto", "마케팅총괄": "cmo", "CMO": "cmo", "재무총괄": "cfo", "CFO": "cfo"}
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, timeout=30):
     req = urllib.request.Request(API + path, method=method, headers={"Content-Type": "application/json"},
                                  data=json.dumps(body).encode() if body is not None else None)
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         sys.exit(f"Paperclip 오류 {e.code} ({method} {path}): {e.read()[:400].decode(errors='ignore')}")
     except urllib.error.URLError:
         sys.exit(f"Paperclip 에 연결할 수 없습니다({API}). 먼저 `npx paperclipai run` 으로 켜 주세요.")
+
+
+def claude_version(cmd):
+    """`claude --version` 의 버전을 (2, 1, 325) 같은 튜플로. 실행이 안 되면 None."""
+    try:
+        out = subprocess.run([cmd, "--version"], capture_output=True, text=True, timeout=20).stdout
+        m = re.search(r"(\d+)\.(\d+)\.(\d+)", out)
+        return tuple(int(x) for x in m.groups()) if m else None
+    except Exception:
+        return None
+
+
+def find_claude(prefer=None):
+    """설치된 Claude Code 중 가장 새 버전을 찾는다(안내용). 최신 모델은 새 Claude Code 가 있어야 돈다
+    (예: claude-opus-5-5 는 2.1.280 이상). 터미널용·데스크톱 앱 내장본을 모두 살핀다."""
+    names = ["claude.exe", "claude.cmd", "claude"] if os.name == "nt" else ["claude"]
+    cands = [prefer] if prefer else []
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        cands += [os.path.join(d, n) for n in names]
+    home = os.path.expanduser("~")
+    cands += [os.path.join(home, p) for p in (".local/bin/claude", ".claude/local/claude", ".npm-global/bin/claude")]
+    cands += glob.glob(os.path.join(home, "Library/Application Support/Claude/claude-code/*/*/claude.app/Contents/MacOS/claude"))
+    best, seen = (None, None), set()
+    for c in cands:
+        if not c or not os.path.isfile(c) or not os.access(c, os.X_OK):
+            continue
+        real = os.path.realpath(c)
+        if real in seen:
+            continue
+        seen.add(real)
+        v = claude_version(c)
+        if v and (best[1] is None or v > best[1]):
+            best = (c, v)
+    return best
+
+
+def verify_agent(cid, agent):
+    """Paperclip 의 실행 점검(Configuration → Test)을 돌린다. 통과하면 멈춰 있던 자동 점검을 다시 시작시킨다.
+    새 직원은 이 점검을 통과해야 업무를 받는다(통과 전에는 업무가 '대기'에 머문다)."""
+    r = call("POST", f"/companies/{cid}/adapters/claude_local/test-environment",
+             {"adapterConfig": agent.get("adapterConfig") or {}, "agentId": agent["id"], "runner": "legacy"}, timeout=240)
+    checks = (r or {}).get("checks", [])
+    # Paperclip 과 같은 기준: Claude Code 가 실제로 짧은 질문에 답해야(hello probe) 통과다.
+    hello = any(c.get("level") == "info" and re.search(r"hello_probe_(passed|succeeded)$", c.get("code", "")) for c in checks)
+    if (r or {}).get("status") == "fail" or not hello:
+        return False, [c for c in checks if c.get("level") in ("error", "warn")]
+    cur = call("GET", f"/agents/{agent['id']}")
+    if cur.get("lifecycleState") not in (None, "ready") or cur.get("status") == "paused":
+        call("POST", f"/agents/{agent['id']}/lifecycle/retry", {})
+    return True, []
 
 
 def items(v):
@@ -92,20 +143,45 @@ def main():
         comp = call("POST", "/companies", {"name": C["name"]})
     cid = comp["id"]
 
-    # 2) 본뜰 직원 (첫 설정에서 만든 Claude Code 직원)
+    # 2) 실행 설정: 이미 Claude Code 직접 실행(CLI)으로 일하는 직원이 있으면 본뜨고, 없으면 기본값으로 만든다
     agents = items(call("GET", f"/companies/{cid}/agents"))
-    tpl = next((x for x in agents if x.get("adapterType") == "claude_local" and x.get("role") == "ceo"), None) \
-        or next((x for x in agents if x.get("adapterType") == "claude_local"), None)
-    if not tpl:
-        sys.exit("Claude Code 로 일하는 직원이 아직 없습니다. Paperclip 화면에서 CEO 직원을 하나 만들고"
-                 " 어댑터를 Claude Code 로 고른 뒤 다시 실행하세요.")
-    base = {k: v for k, v in (call("GET", f"/agents/{tpl['id']}").get("adapterConfig") or {}).items()
-            if not k.startswith("instructions")}
+    full = {x["id"]: call("GET", f"/agents/{x['id']}") for x in agents}
+    cli = next((full[x["id"]] for x in agents if x.get("adapterType") == "claude_local"
+                and (full[x["id"]].get("adapterConfig") or {}).get("engine") == "cli"), None)
+    tpl = next((x for x in agents if x.get("role") == "ceo"), None) or (agents[0] if agents else None)
+    if cli:
+        base = {k: v for k, v in (cli.get("adapterConfig") or {}).items() if not k.startswith("instructions")}
+    else:
+        model = ((full[tpl["id"]].get("adapterConfig") or {}).get("model") if tpl else None)
+        base = {"engine": "cli", "timeoutSec": 1800, "graceSec": 20, "maxTurnsPerRun": 40, "dangerouslySkipPermissions": True}
+        if model:
+            base["model"] = model
+    # Paperclip 은 자기를 켠 터미널의 PATH 에 있는 `claude` 로 실행 점검을 하고, 설정의 실행 파일이 그것과 같아야 통과시킨다.
+    # 그래서 실행 파일은 항상 "claude"(PATH 기준)로 둔다. 다른 곳에 더 새 버전이 있으면 알려 준다.
+    path_claude = shutil.which("claude")
+    if not path_claude:
+        sys.exit("터미널에서 `claude` 명령을 찾지 못했습니다. claude.com/claude-code 에서 Claude Code 를 설치하고 로그인한 뒤 다시 실행해 주세요.")
+    ver = claude_version(path_claude)
+    cmd = "claude"
+    base["command"] = cmd
     base["cwd"] = ROOT
+    # Claude 로그인 토큰: bin/store-claude-token.sh 로 저장해 두었으면 모든 직원에게 연결한다(값은 Paperclip 안에만 있다).
+    secs = items(call("GET", f"/companies/{cid}/secrets"))
+    tok = next((x for x in secs if (x.get("key") or "").lower() == "claude_code_oauth_token"), None)
+    token_ref = {"type": "secret_ref", "secretId": tok["id"], "version": "latest"} if tok else None
+    if token_ref:
+        base["env"] = dict(base.get("env") or {}, CLAUDE_CODE_OAUTH_TOKEN=token_ref)
+    ver_s = ".".join(map(str, ver)) if ver else "버전 확인 안 됨"
+    newest, nver = find_claude()
+    if ver and nver and nver > ver:
+        print(f"참고: 터미널의 claude 는 {ver_s} 인데, 더 새 Claude Code {'.'.join(map(str, nver))} 이 다른 곳에 있습니다({newest}).\n"
+              "      최신 모델이 '버전이 낮다'며 점검에 실패하면 `claude update` 로 터미널의 claude 를 올리세요.")
+    if not tpl:
+        print("Paperclip 에 직원이 아직 없습니다. company.json 의 CEO 를 새로 만듭니다.")
 
     by_name = {x["name"].lower(): x for x in agents}
     # CEO: company.json 의 ceo 이름으로 된 직원이 없으면 본뜬 직원을 CEO 로 쓴다
-    if ceo not in by_name and tpl.get("role") == "ceo":
+    if tpl and ceo not in by_name and tpl.get("role") == "ceo":
         by_name[ceo] = tpl
 
     def head_of(team):
@@ -117,7 +193,7 @@ def main():
     keys = json.load(open(KEYS_PATH)) if os.path.exists(KEYS_PATH) else {"apiBase": API, "companyId": cid, "agents": {}}
     keys.update(apiBase=API, companyId=cid)
     need_key = [i for i in order if i not in keys["agents"]]
-    print(f"회사: {comp.get('name')} · 새로 등록할 직원 {len(todo)}명: " + (", ".join(f"{by_id[i]['name']}({i})" for i in todo) or "없음")
+    print(f"회사: {comp.get('name')} · 실행 방식: Claude Code {ver_s} 직접 실행({path_claude}) · 새로 등록할 직원 {len(todo)}명: " + (", ".join(f"{by_id[i]['name']}({i})" for i in todo) or "없음")
           + f" · 키를 발급할 직원 {len(need_key)}명")
     if not a.apply:
         return
@@ -133,20 +209,22 @@ def main():
             boss_id = by_name[boss]["id"] if boss else None
             cfg = dict(base, instructionsFilePath=f, instructionsRootPath=d, instructionsEntryFile="AGENTS.md", instructionsBundleMode="external")
             body = {"name": i.capitalize(), "title": s["title"], "role": ROLE_BY_TITLE.get(s["title"], "general"),
-                    "adapterType": "claude_local", "adapterConfig": cfg,
+                    "adapterType": "claude_local", "adapterConfig": cfg, "runner": "legacy",
                     "runtimeConfig": {"heartbeat": {"enabled": False, "wakeOnDemand": True, "maxConcurrentRuns": 1}},
                     "metadata": {"aiosId": i}}
             if boss_id:
                 body["reportsTo"] = boss_id
             by_name[i] = call("POST", f"/companies/{cid}/agents", body)
             print(f"등록 {s['name']} ({i.capitalize()})" + (f" → 보고 {by_id[boss]['name']}" if boss else ""))
-        cur = by_name[i]
-        if i == ceo and cur is tpl and (call("GET", f"/agents/{tpl['id']}").get("adapterConfig") or {}).get("instructionsFilePath") != f:
-            # 첫 설정에서 만든 CEO 에게 이 회사의 CEO 지시 파일을 연결한다
-            full = call("GET", f"/agents/{tpl['id']}").get("adapterConfig") or {}
-            full.update(instructionsFilePath=f, instructionsRootPath=d, instructionsEntryFile="AGENTS.md", instructionsBundleMode="external", cwd=ROOT)
-            call("PATCH", f"/agents/{tpl['id']}", {"adapterConfig": full, "title": s["title"]})
-            print(f"CEO 지시 파일 연결: {tpl['name']} ← agents/{i}/AGENTS.md")
+        cur = full.get(by_name[i]["id"]) or call("GET", f"/agents/{by_name[i]['id']}")
+        cc = cur.get("adapterConfig") or {}
+        if cur.get("adapterType") != "claude_local" or cc.get("engine") != "cli" or cc.get("instructionsFilePath") != f \
+                or cc.get("command") != cmd \
+                or (token_ref and ((cc.get("env") or {}).get("CLAUDE_CODE_OAUTH_TOKEN") or {}).get("secretId") != token_ref["secretId"]):
+            # 첫 설정에서 만든 직원(보통 CEO)을 Claude Code 직접 실행으로 바꾸고 이 회사의 지시 파일을 연결한다
+            cfg = dict(base, instructionsFilePath=f, instructionsRootPath=d, instructionsEntryFile="AGENTS.md", instructionsBundleMode="external")
+            call("PATCH", f"/agents/{cur['id']}", {"adapterType": "claude_local", "adapterConfig": cfg, "runner": "legacy", "title": s["title"]})
+            print(f"실행 방식·지시 파일 맞춤: {cur['name']} ← agents/{i}/AGENTS.md")
         if i not in keys["agents"]:
             k = call("POST", f"/agents/{by_name[i]['id']}/keys", {"name": "aios-pc"})
             tok = k.get("token") or k.get("key") or k.get("apiKey")
@@ -155,6 +233,32 @@ def main():
             keys["agents"][i] = {"agentId": by_name[i]["id"], "apiKey": tok}
             save_keys(keys)
     save_keys(keys)
+
+    # 실행 점검: 직원마다 Paperclip 의 실행 시험을 돌린다. 통과해야 업무를 받는다.
+    print("실행 점검 중(직원마다 몇 초~1분)...")
+    failed = []
+    for i in order:
+        ok, bad = verify_agent(cid, call("GET", f"/agents/{by_name[i]['id']}"))
+        print(f"  {by_id[i]['name']}: " + ("통과" if ok else "실패"))
+        if not ok:
+            failed.append((by_id[i]["name"], bad))
+    if failed:
+        print("\n실행 점검을 통과하지 못한 직원이 있습니다. 아래를 고친 뒤 이 명령을 다시 실행하세요.")
+        for name, bad in failed:
+            for c in bad:
+                print(f"- {name}: {c.get('message')} {c.get('detail') or ''}".rstrip())
+                if c.get("hint"):
+                    print(f"  해결: {c['hint']}")
+        codes = {c.get("code") for _, bad in failed for c in bad}
+        if any("auth" in (x or "") for x in codes):
+            print("  → Paperclip 은 직원을 실행할 때 내 컴퓨터의 Claude 로그인을 쓰지 않습니다. 무인 실행 토큰이 필요합니다.\n"
+                  "    1) 터미널에서 `claude setup-token` → 브라우저에서 승인 → sk-ant-oat 로 시작하는 토큰이 나옵니다.\n"
+                  "    2) `bash bin/store-claude-token.sh` 를 실행해 그 토큰을 직접 붙여 넣습니다(화면에 안 보임, 누구에게도 보여 주지 않기).\n"
+                  "    3) 이 명령(python3 bin/setup-company.py --apply)을 다시 실행합니다.")
+        if codes & {"claude_cli_version_incompatible", "claude_cli_version_probe_mismatch"}:
+            print("  → Paperclip 은 자기를 켠 터미널의 `claude` 로 점검합니다. 그 claude 가 오래됐거나 설정과 다릅니다.\n"
+                  "    터미널에서 `claude update` 로 올린 뒤 Paperclip 을 껐다 켜고(`npx paperclipai run`) 이 명령을 다시 실행하세요.")
+        sys.exit(1)
     print("완료. 대시보드: python3 bin/dashboard.py → http://127.0.0.1:3220")
 
 

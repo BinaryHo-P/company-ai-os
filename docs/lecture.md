@@ -41,10 +41,12 @@
 |---|---|---|
 | Node.js 24.11 이상 | `node -v` | nodejs.org 에서 LTS 설치 |
 | Python 3 | `python3 --version` | macOS는 기본 설치, Windows는 python.org |
-| Claude Code (로그인) | `claude --version` | claude.com/claude-code |
+| Claude Code (로그인, **최신 버전**) | `claude --version` | claude.com/claude-code. 오래됐으면 `claude update` |
 | 회사용 빈 폴더 | — | 예: 문서 폴더 안에 `my-company-os` |
 
 Windows 사용자는 WSL(우분투) 터미널에서 진행하는 것을 권합니다.
+
+> **Claude Code 버전 주의**: Paperclip 은 AI 직원을 **터미널에서 `claude` 를 쳤을 때 실행되는 Claude Code** 로 돌립니다. 데스크톱 앱이 최신이어도 터미널의 claude 가 오래됐을 수 있습니다. 최신 모델은 새 버전이 있어야 돌아가므로 시작 전에 `claude update` 를 한 번 해 두세요.
 
 ---
 
@@ -127,8 +129,21 @@ git clone https://github.com/BinaryHo-P/company-ai-os.git
 3. **문서 받기 · 질문**
 4. **조직도 제안 → 확인** — 표로 보여 줍니다. 처음에는 실제로 일할 직원 3~6명으로 작게 시작하길 권합니다.
 5. **회사 두뇌 파일 쓰기** — `company.json`(조직도), `agents/<id>/AGENTS.md`(직원별 지시), `rules/approval.md`(결재 규칙)
-6. **Paperclip 등록** — `python3 bin/setup-company.py` 로 할 일을 보여 준 뒤 `--apply` 로 등록합니다. 직원별 키는 `.secrets/` 에만 저장됩니다.
-7. **대시보드 띄우기 · 첫 업무 시험**
+6. **Paperclip 등록** — `python3 bin/setup-company.py` 로 할 일을 보여 준 뒤 `--apply` 로 등록합니다. 직원별 키는 `.secrets/` 에만 저장됩니다. 등록이 끝나면 직원마다 **실행 점검**(Claude Code 가 실제로 답하는지)을 하고 「통과/실패」를 보여 줍니다. 통과한 직원만 업무를 받습니다.
+7. **Claude 무인 실행 토큰 넣기 (처음 한 번, 필수)** — Paperclip 은 직원을 실행할 때 내 컴퓨터의 Claude 로그인을 쓰지 않기 때문에, 처음 점검은 "login is required" 로 실패합니다. 아래를 **직접** 합니다.
+   ```bash
+   claude setup-token
+   ```
+   브라우저에서 승인하면 `sk-ant-oat` 로 시작하는 토큰이 나옵니다. 이어서
+   ```bash
+   bash bin/store-claude-token.sh
+   ```
+   를 실행하고 토큰을 붙여 넣습니다(화면에 안 보입니다). 토큰은 Paperclip 안에만 저장되고 모든 직원에게 연결됩니다. **토큰은 Claude 대화창이나 다른 사람에게 절대 붙여 넣지 마세요.** 그다음
+   ```bash
+   python3 bin/setup-company.py --apply
+   ```
+   를 다시 실행해 모든 직원이 「통과」인지 확인합니다.
+8. **대시보드 띄우기 · 첫 업무 시험**
    ```bash
    python3 bin/dashboard.py
    ```
@@ -168,8 +183,10 @@ git clone https://github.com/BinaryHo-P/company-ai-os.git
 | 증상 | 해결 |
 |---|---|
 | 대시보드에 "Paperclip에 연결할 수 없습니다" | Paperclip 창(`npx paperclipai run`)이 꺼졌습니다. 다시 켜세요. 포트를 바꿨다면 `PAPERCLIP_URL=http://127.0.0.1:<포트> python3 bin/dashboard.py` |
-| 일을 맡겨도 직원이 안 움직임 | Paperclip 화면에서 그 직원의 어댑터가 Claude Code인지, Runs에 오류가 있는지 확인. 같은 문장으로 다시 맡기면 새 업무가 생기지 않으니 문장을 조금 바꾸세요 |
-| 직원 실행에서 로그인 오류 | 터미널에서 `claude setup-token` → 나온 토큰을 `bin/store-claude-token.sh` 로 저장(토큰은 직접 붙여 넣고 아무에게도 보여 주지 마세요) |
+| 일을 맡겨도 직원이 안 움직임 (실행이 '대기'에 머묾) | 직원이 실행 점검을 통과하지 못해 멈춘 상태입니다. `python3 bin/setup-company.py --apply` 를 다시 실행하면 실패 이유와 해결법이 나옵니다. 같은 문장으로 다시 맡기면 새 업무가 생기지 않으니 문장을 조금 바꾸세요 |
+| 점검 실패: "login is required" | 4-4의 7단계: `claude setup-token` → `bash bin/store-claude-token.sh` 로 토큰 저장(직접 붙여 넣고 아무에게도 보여 주지 마세요) → 등록 명령 다시 실행 |
+| 점검 실패: "requires Claude Code 2.1.xxx or newer" 또는 "runtime PATH selects a different Claude executable" | 터미널의 claude 가 오래됐습니다. `claude update` → Paperclip 창을 껐다 켜기(`npx paperclipai run`) → 등록 명령 다시 실행 |
+| Claude Code 업데이트 뒤 직원이 멈춤 | 등록 명령(`setup-company.py --apply`)을 다시 실행하면 점검 후 재개됩니다 |
 | 직원이 엉뚱한 일을 함 | 업무 대화의 「문제가 처음 생긴 곳」을 보고, 그 직원의 `agents/<id>/AGENTS.md` 나 `rules/` 를 고칩니다. 지시 파일이 곧 업무 매뉴얼입니다 |
 | 비용이 걱정됨 | Paperclip은 무료입니다. Claude 사용량은 직원이 일한 만큼 듭니다. 처음에는 작은 일부터 맡겨 보세요 |
 

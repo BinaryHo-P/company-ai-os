@@ -29,7 +29,8 @@ AI 읽어주는 변리사가 자기 사무소에 만든 「BILD AI OS」의 구�
 ### 0. 준비 확인
 1. `node -v` 가 24.11 이상인지 확인한다(Paperclip 요구 사항). 낮으면 nodejs.org 에서 LTS 설치를 안내한다.
 2. `python3 --version`(3.9 이상), Claude Code 로그인 상태를 확인한다.
-3. 작업 폴더: 사용자가 새 빈 폴더를 열었는지 확인한다(예: `~/my-company-os`). 이 깃허브 저장소 자체 폴더라면 회사용 새 폴더를 만들자고 제안한다.
+3. `claude --version` 으로 터미널의 Claude Code 버전을 본다. Paperclip 은 **터미널 PATH 의 `claude`** 로 직원을 실행·점검하고, 최신 모델은 새 Claude Code 를 요구한다(예: claude-opus-5-5 는 2.1.280 이상). 오래됐으면 `claude update` 를 먼저 하게 한다. 데스크톱 앱에만 새 버전이 있고 터미널 claude 가 오래된 경우가 흔하다.
+4. 작업 폴더: 사용자가 새 빈 폴더를 열었는지 확인한다(예: `~/my-company-os`). 이 깃허브 저장소 자체 폴더라면 회사용 새 폴더를 만들자고 제안한다.
 
 ### 1. Paperclip 설치·실행
 1. 사용자 터미널에서 `npx paperclipai onboard --yes` 를 실행하게 한다(첫 설정, 내 컴퓨터에서만 열림). 끝나면 `npx paperclipai run` 으로 켠다. 이 창은 닫지 않는다.
@@ -65,8 +66,14 @@ AI 읽어주는 변리사가 자기 사무소에 만든 「BILD AI OS」의 구�
 ### 6. Paperclip에 등록
 1. `python3 bin/setup-company.py` 로 할 일을 먼저 보여 준다(등록할 직원·키를 발급할 직원).
 2. 사용자가 확인하면 `python3 bin/setup-company.py --apply`. 직원별 API 키는 `.secrets/paperclip-keys.json` 에만 저장된다. 키 값을 화면이나 대화에 출력하지 않는다.
-3. Paperclip 화면에서 직원이 조직도대로 보이는지 확인한다.
-4. 직원 실행에서 로그인 오류가 나면 `claude setup-token` 으로 토큰을 만들고 `bin/store-claude-token.sh` 로 넣게 한다(토큰은 사용자가 직접 붙여 넣는다. 대화에 받지 않는다).
+   - 모든 직원은 Claude Code 직접 실행(claude_local · CLI · legacy runner, 실행 파일 `claude`)으로 맞춰진다. 새 Paperclip 의 기본값(Paperclip Runner)으로 만든 CEO 도 바뀐다.
+   - 등록 뒤 직원마다 **Paperclip 실행 점검**(Claude Code 가 실제로 짧은 질문에 답하는지)을 돌린다. 새 직원은 이 점검을 통과해야 업무를 받는다. 통과 전에는 업무가 '대기'에 머문다.
+3. **Claude 무인 실행 토큰 (필수)**: Paperclip 은 직원을 실행할 때 내 컴퓨터의 Claude 로그인을 쓰지 않는다. 점검이 "login is required" 로 실패하면:
+   1. 사용자 터미널에서 `claude setup-token` → 브라우저 승인 → `sk-ant-oat` 로 시작하는 토큰.
+   2. `bash bin/store-claude-token.sh` 로 사용자가 직접 붙여 넣는다. Paperclip 비밀 저장소에 저장되고 모든 직원에게 연결된다. **토큰을 대화에 받지 않는다.**
+   3. `python3 bin/setup-company.py --apply` 를 다시 실행해 모든 직원이 「통과」인지 본다.
+4. 점검이 "requires Claude Code 2.1.xxx or newer" 나 "runtime PATH selects a different Claude executable" 로 실패하면: `claude update` → Paperclip 을 껐다 켜기(`npx paperclipai run`) → 다시 실행.
+5. Paperclip 화면에서 직원이 조직도대로 보이는지 확인한다.
 
 ### 7. 대시보드 띄우고 첫 업무 시험
 1. `python3 bin/dashboard.py` → http://127.0.0.1:3220 을 연다. 별도 터미널에서 계속 켜 둔다.
@@ -87,6 +94,7 @@ AI 읽어주는 변리사가 자기 사무소에 만든 「BILD AI OS」의 구�
 
 ## 문제 해결
 - 대시보드에 "Paperclip에 연결할 수 없습니다": Paperclip 창이 꺼졌거나 포트가 다르다. `npx paperclipai run` 으로 켜고, 포트가 기본(3100)과 다르면 `PAPERCLIP_URL=http://127.0.0.1:<포트> python3 bin/dashboard.py`.
-- 업무를 맡겨도 직원이 안 깨어난다: Paperclip 화면에서 그 직원의 어댑터가 Claude Code 인지, 실행 기록에 오류가 있는지 본다. 같은 문장으로 다시 맡기면 새 업무가 생기지 않으니 문장을 바꾼다.
+- 업무를 맡겨도 직원이 안 깨어나고 실행이 '대기(queued)'에 머문다: 직원이 실행 점검을 통과하지 못해 일시정지(점검 중)된 상태다. `python3 bin/setup-company.py --apply` 를 다시 실행해 실패 이유를 보고 6단계대로 고친다(대부분 토큰 미등록 또는 오래된 터미널 claude). 같은 문장으로 다시 맡기면 새 업무가 생기지 않으니 문장을 바꾼다.
+- Claude Code 를 업데이트한 뒤 직원이 멈췄다: `setup-company.py --apply` 를 다시 실행하면 점검을 다시 하고 재개한다.
 - 직원이 '검토 중'·'막힘'으로 상태를 못 바꾼다: Paperclip은 상태에 따라 담당·검토자를 요구한다. 오류 문구를 그대로 업무 대화에 남기게 하고, 규칙에서 "완료로 닫는다" 등 마무리를 정해 준다.
 - Paperclip API가 바뀌어 등록 스크립트가 실패하면, Paperclip 화면에서 직접 직원을 만들고 `setup-company.py` 를 다시 실행하면 이미 있는 직원은 건너뛰고 키만 발급한다.

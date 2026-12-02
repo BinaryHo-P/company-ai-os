@@ -35,7 +35,11 @@
    https://github.com/BinaryHo-P/company-ai-os 의 company-ai-os 스킬로 우리 회사 AI OS를 만들어줘
    ```
 
-3. 스킬이 묻는 대로 회사 문서를 주고, 제안하는 조직도를 확인하면 → 직원 파일 작성 → Paperclip 등록 → 대시보드(http://127.0.0.1:3220)까지 진행됩니다.
+3. 스킬이 묻는 대로 회사 문서를 주고, 제안하는 조직도를 확인하면 → 직원 파일 작성 → Paperclip 등록 → 실행 점검 → 대시보드(http://127.0.0.1:3220)까지 진행됩니다.
+
+4. 처음 한 번은 **Claude 무인 실행 토큰**을 직접 넣어야 직원이 일합니다(Paperclip 은 내 컴퓨터의 Claude 로그인을 쓰지 않습니다): `claude setup-token` → `bash bin/store-claude-token.sh`. 토큰은 대화창에 붙여 넣지 마세요.
+
+> 터미널의 `claude` 가 최신인지 먼저 확인하세요(`claude update`). Paperclip 은 터미널의 claude 로 직원을 돌립니다.
 
 자세한 설치·사용법은 **[강의 자료](docs/lecture.md)** 를 보세요.
 
